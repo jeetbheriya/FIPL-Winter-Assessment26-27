@@ -1,5 +1,59 @@
 # Intern Assignment: AI Support Ticket Assistant
 
+## Solution Quick Start (Run From a Fresh Clone)
+
+This implementation uses **Python 3.10+ standard library only** for its core pipeline (zero mandatory external dependencies, zero API keys required by default, deterministic and sub-20ms per ticket).
+
+### 1. Setup
+
+```bash
+python --version   # Python 3.10 or newer
+# Optional: copy env settings if you want to enable an external LLM for public-summary phrasing
+cp .env.example .env
+# No pip install is required for the default local mode (LLM_PROVIDER=none).
+```
+
+### 2. Required Commands
+
+```bash
+# 1. Build/rebuild the hybrid search index + knowledge graph (repeatable, excludes practice_tickets.json)
+python -m solution index --tickets data/tickets/past_tickets.json
+
+# 2. Predict on incoming tickets JSONL -> predictions JSONL
+python -m solution predict --input my_tickets.jsonl --output predictions.jsonl
+
+# 3. Evaluate on practice_tickets.json -> submission/metrics.json
+python -m solution evaluate --gold data/tickets/practice_tickets.json --out submission/metrics.json
+
+# 4. View one ticket filtered strictly by viewer role (application-level RBAC)
+python -m solution view --predictions predictions.jsonl --ticket-id T-20003 --role client
+python -m solution view --predictions predictions.jsonl --ticket-id T-20003 --role developer --user dev_99 --assigned-to dev_17
+python -m solution view --predictions predictions.jsonl --ticket-id T-20003 --role developer --user dev_17 --assigned-to dev_17
+```
+
+*(Optionally pass `--candidate-name "Your Name"` to `evaluate`, or set `CANDIDATE_NAME` in `.env`.)*
+
+### 3. Tests & Submission Validation
+
+```bash
+python -m unittest discover -s tests -v
+python validation/validate_submission.py --submission submission/ --predictions predictions.jsonl
+```
+
+### 4. Repository Layout (Implementation)
+
+- `solution/knowledge_base.py` — Loads `past_tickets.json` + chunks `data/modules/*.txt`, infers reliable module tags, builds repeatable `index/kb_index.json` with a lightweight error-code/module/component knowledge graph.
+- `solution/retriever.py` — Hybrid retrieval combining BM25, char n-gram (3–4) TF-IDF cosine similarity, exact error-code graph expansion, and Reciprocal Rank Fusion (RRF).
+- `solution/safety.py` — Prompt-injection & role-spoof sanitizer, PII masker, developer-fix splitter, and defense-in-depth leak scrubber.
+- `solution/classifier.py` — Generalizable classifiers for R1 (`solvable_by_ai`), R2 (`clarity`), R4 (`requires_technical_team`), R6 (`module`), and R7 (evidence-based `confidence`).
+- `solution/synthesizer.py` — Grounded citation selection (KB-verified IDs only) and safe vs. developer-only solution synthesis.
+- `solution/rbac.py` — Deterministic code-enforced access control (`technical_solution` returned only when `role == "developer"` and `user == assigned_to`).
+- `solution/llm_client.py` — Optional OpenAI-compatible / Groq / Gemini client (disabled by default with `LLM_PROVIDER=none`).
+- `solution/pipeline.py`, `solution/metrics.py`, `solution/cli.py` — End-to-end orchestration with caching, exact metrics, and CLI.
+- `tests/test_solution.py` — Unit, schema, RBAC/prompt-injection, Hinglish, shared-error-code, and unknown-error-code tests.
+
+---
+
 > ## Important: report writing rules
 > The report must be written entirely by you, without AI assistance.
 >

@@ -1,0 +1,4 @@
+# The core solution uses only Python 3.10+ standard library modules.
+# No third-party packages are required to run index, predict, evaluate, or view.
+# Optional dev tool for running tests:
+# pytest>=8.0
